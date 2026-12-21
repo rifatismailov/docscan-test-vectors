@@ -7,7 +7,7 @@
      C:\ci is mapped read-only as C:\host; nothing in the sandbox can change the host's files.
      Start: double-click this file (or WindowsSandbox.exe sandbox.wsb); the run starts by itself. -->
 <Configuration>
-  <MemoryInMB>4096</MemoryInMB>
+  <MemoryInMB>3072</MemoryInMB>
   <Networking>Enable</Networking>
   <ClipboardRedirection>Disable</ClipboardRedirection>
   <PrinterRedirection>Disable</PrinterRedirection>

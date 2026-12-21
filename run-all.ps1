@@ -33,6 +33,14 @@ $Y = "$Build\bin\yara64.exe"; $YC = "$Build\bin\yarac64.exe"
 # rules: those of the rules release, unpacked by host-build.ps1 (the project has no rules in git)
 $Rules = "$Build\rules\unpacked\docscan-index.yar"
 New-Item -ItemType Directory -Force $Out, $Work | Out-Null
+# first of all: the archives' password off the host folder (start-sandbox.ps1 waits for exactly this) - into the
+# sandbox's own disk, thrown away with it; fetch.ps1 reads and deletes it
+$pwHost = "$Out\archive-pw.txt"; $pwFile = "$Work\archive-pw.txt"
+if (Test-Path $pwHost) { Move-Item $pwHost $pwFile -Force }
+# a trace on the host from the first second: if anything below fails, the reason is in run-all.log
+Start-Transcript -Path "$Out\run-all.log" -Force | Out-Null
+"run-all started $(Get-Date -Format s) on $env:COMPUTERNAME"
+trap { "FATAL: $($_.Exception.Message)  ($($_.InvocationInfo.PositionMessage))"; Stop-Transcript | Out-Null; exit 2 }
 $results = [ordered]@{}
 
 function Stage($name, [scriptblock]$body) {
@@ -98,7 +106,7 @@ $TD = "$Work\tests"   # downloaded test data
 Stage "fetch" {
   # the archives' password: start-sandbox.ps1 puts it into <Out>\archive-pw.txt, fetch.ps1 reads and deletes it;
   # without the file fetch.ps1 asks for it (typed into this window)
-  $pf = "$Out\archive-pw.txt"
+  $pf = $pwFile
   if (Test-Path $pf) { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Tv\fetch.ps1" -Out $TD -PasswordFile $pf }
   else { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Tv\fetch.ps1" -Out $TD }
   Remove-Item $pf -Force -EA SilentlyContinue
@@ -167,4 +175,5 @@ $sum += "", $(if ($failed) { "RESULT: FAIL ($failed stage(s))" } else { "RESULT:
 $sum | Set-Content "$Out\summary.txt" -Encoding UTF8
 $sum | Out-Host
 # the malware never leaves the sandbox: only logs and verdict lists are in $Out
+Stop-Transcript | Out-Null
 exit $(if ($failed) { 1 } else { 0 })
