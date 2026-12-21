@@ -36,11 +36,12 @@
 
 | Тека | Що |
 |---|---|
-| `ci/` | `check_verdicts.py` (75 зразків: вердикт, лікування, вердикт після лікування), `check_corpus.py` (корпус і шкідливе ПЗ), `install_smoke.ps1` (встановлення як на ПК, служби, вхід у веб, видалення), `clean_docscan.ps1`, `expected-verdicts.tsv` |
+| `ci/` | `check_verdicts.py` / `.ps1` (75 зразків: вердикт, лікування, вердикт після лікування), `check_corpus.py` (корпус і шкідливе ПЗ), `install_smoke.ps1` (встановлення як на ПК, служби, вхід у веб, видалення), `clean_docscan.ps1`, `expected-verdicts.tsv` |
+| `ci/` (стенди) | бойовий тест (`combat_setup.ps1`, `combat_feed.ps1`, `combat_cleanup.ps1`, `check_watcher.py`), навантажувальний тест термінального сервера (`loadtest/`), збірка й тести на macOS / Linux (`build-test-unix.sh`). Для окремих стендів, яких зараз немає; у пісочниці не запускаються |
 | `test-samples/generated/` | 75 згенерованих зразків (макроси, DDE, OLE, вбудовані файли…) |
 | `test-critical/` | третій прохід (`run_tests.py`, 299 перевірок), ворожі файли (`hostile.py` будує 35 файлів із seeds, `hostile_run.py` перевіряє) |
-| `test-range/` | `gen_test_range.py` (генератор, яким користується `hostile.py`) |
-| `fuzz/` | фазер розборщиків (`docscan_parsers_fuzzer.cc`, `build_windows.ps1`), словник, `regressions/` (файли колись знайдених падінь) |
+| `test-range/` | `gen_test_range.py` (генератор зразків, ним користується й `hostile.py`), `run_tests.ps1` / `gen_range.ps1` (регресія вручну на Windows) |
+| `fuzz/` | фазери: розборщиків (`docscan_parsers_fuzzer.cc`, `build_windows.ps1`) і модуля (`docscan_fuzzer.cc`, `build.sh` для macOS / Linux), словник, `regressions/` (файли колись знайдених падінь), `fetch_corpus.sh` / `make_corpus.py` (звідки зібрано корпус) |
 
 **Ніколи сюди не потрапляють** документи замовника: справжні документи, на яких колись була хибна тривога, і зразки, надані
 замовником. Вони зберігаються окремо, приватно.
@@ -67,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\start-sandbo
 Потрібно на ПК: Windows 10/11 Pro з увімкненою Windows Sandbox
 (`Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`, перезавантаження),
 git, Go, VS 2022 Build Tools (C++ x64 + Windows SDK), для фазингу — LLVM (компонент VS «C++ Clang tools for Windows»
-або інсталятор LLVM). Пам'яті — від 8 ГБ (пісочниці дається 4 ГБ; більше — у `sandbox.wsb`, якщо ПК має запас).
+або інсталятор LLVM). Пам'яті — від 8 ГБ: пісочниці дається 3 ГБ (`sandbox.wsb`), і перед стартом стільки має бути вільно — інакше пісочниця не довантажується, `start-sandbox.ps1` перевіряє це сам.
 
 Розкладка на ПК:
 
@@ -112,6 +113,21 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.p
 Результати в `C:\ci\out`: `<етап>.log` кожного етапу, `summary.txt` (стан кожного етапу і `RESULT: OK` / `FAIL`),
 `corpus-verdicts.tsv`, `malware-verdicts.tsv`, `fuzz-crashes.zip` (якщо є). Пропустити етапи:
 `run-all.ps1 -Skip fuzz,smoke`.
+
+## Реліз проєкту
+
+Реліз DocScan — лише з пакета, який пройшов повний прогін **зеленим** (`RESULT: OK`, усі етапи PASS). На Mac у
+одну теку кладуться три файли з тестового ПК:
+
+```
+C:\ci\build\dist\DocScan-<версія>.zip   пакет, який тестували
+C:\ci\build\build.json                   коміт і версія збірки
+C:\ci\out\summary.txt                     результат прогону
+```
+
+і `go run -C docscan-project/ci/cirun . release <тека>` у проєкті: cirun перевіряє, що прогін зелений, що коміт пакета,
+`build.json` і `summary.txt` збігаються і цей коміт уже на GitHub, і лише тоді публікує реліз (таблиця етапів — в описі
+релізу).
 
 ## Оновлення даних
 
