@@ -1,0 +1,29 @@
+<!-- DocScan full test run in Windows Sandbox. Host layout (host-build.ps1 defaults):
+       C:\ci\docscan-test-vectors  this repository (git clone)
+       C:\ci\yara                  the project at the commit under test
+       C:\ci\build                 the build of host-build.ps1
+       C:\ci\tools\go              Go (for the go test stage)
+       C:\ci\out                   results: logs, summary.txt (the only writable folder of the host)
+     C:\ci is mapped read-only as C:\host; nothing in the sandbox can change the host's files.
+     Start: double-click this file (or WindowsSandbox.exe sandbox.wsb); the run starts by itself. -->
+<Configuration>
+  <MemoryInMB>4096</MemoryInMB>
+  <Networking>Enable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\ci</HostFolder>
+      <SandboxFolder>C:\host</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\ci\out</HostFolder>
+      <SandboxFolder>C:\out</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\host\docscan-test-vectors\run-all.ps1</Command>
+  </LogonCommand>
+</Configuration>

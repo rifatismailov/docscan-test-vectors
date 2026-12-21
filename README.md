@@ -1,40 +1,110 @@
 # DocScan test vectors
 
-> **WARNING: this repository's release assets contain LIVE MALWARE samples** (in password-protected zip archives).
-> They exist only to test that a document scanner **detects** them. Never run, open or unpack them on a
-> machine you care about. Unpack only inside a disposable environment (Windows Sandbox, a throw-away VM).
-> Password: `infected` (the usual convention: it keeps antivirus and mail filters away from the archive, it is not a secret).
+> **WARNING: the release assets of this repository contain LIVE MALWARE** (password-protected zip, password `infected`).
+> They exist only to test that a document scanner **detects** them. Never run, open or unpack them on a machine you
+> care about: only inside a disposable environment (Windows Sandbox, a throw-away VM). The password is the usual
+> convention that keeps antivirus and mail filters away from the archive; it is not a secret.
+> Purpose: defensive security research and detection testing only.
 
-Test data for [DocScan](https://github.com/rifatismailov/yara-docscan) (a YARA-based document scanner): the samples
-the CI uses to check detection, hostile-input handling and the critical-information search.
+Тести й тестові дані [DocScan](https://github.com/rifatismailov/yara-docscan), сканера документів на основі YARA. Проєкт і
+тести розділені:
 
-## Contents (release assets)
-
-| Asset | What | Used by |
+| | Де | Що |
 |---|---|---|
-| `malware.zip` | 950 files: MalwareBazaar (255), InQuest malware-samples (495), theZoo (189), EICAR, a real-world XMRig miner infection set; `expected.txt` - the paths that must be detected | `ci/check_corpus.py --expect` (stage *malware*) |
-| `seeds.zip` | 468 synthetic Office documents (doc/docx/xls/ppt/odt/rtf, true / false positives) for the critical-information pass. **All data is invented**, including the classification marks and unit names | `test-critical/hostile.py` (stage *hostile*), fuzz seeds |
+| **Проєкт** | `rifatismailov/yara-docscan` | код (C-модуль, yara, Go-служби, інсталятор), правила, юніт-тести Go поруч зі своїм кодом |
+| **Тести** | цей репозиторій | скрипти перевірок, малі тестові дані (git), великі тестові дані (архіви в релізах), запуск повного прогону |
 
-`SHA256SUMS.txt` - checksums of the assets; `expected.txt` - a copy of the detection list (also inside `malware.zip`).
+Тести запускаються на **окремому ПК**: на ньому збирається коміт проєкту, а всі перевірки, зокрема зі справжнім
+шкідливим ПЗ і фазингом, ідуть у **Windows Sandbox**, яка після закриття зникає разом з усім вмістом. Шкідливе ПЗ
+завантажується й розпаковується лише всередині пісочниці, на диск самого ПК воно не потрапляє.
 
-Public document corpora (Apache POI, pdf.js, Tika, oletools, ...) are not here: they are fetched from their own
-repositories (`docscan-project/fuzz/fetch_corpus.sh` in DocScan).
+## Склад
 
-## Use (inside Windows Sandbox / a disposable VM)
+### Релізи (великі дані, `fetch.ps1`)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File fetch.ps1 -Out C:\ci\tests            # both assets
-powershell -ExecutionPolicy Bypass -File fetch.ps1 -Out C:\ci\tests -Only seeds
+| Архів | Розмір | Вміст | Етап |
+|---|---|---|---|
+| `malware.zip` (пароль `infected`) | 960 МБ | 950 файлів: MalwareBazaar 255, InQuest malware-samples 495, theZoo 189, EICAR, набір реального зараження майнером XMRig; `expected.txt` — шляхи, які мають бути виявлені | malware |
+| `seeds.zip` (пароль `infected`) | 9 МБ | 468 синтетичних документів Office (doc/docx/xls/ppt/odt/rtf, справжні й хибні спрацювання) для третього проходу (пошук критичної інформації). **Усі дані вигадані**, зокрема грифи й назви частин | hostile, fuzz |
+| `corpus.tar.gz` | 267 МБ | ~4 000 документів з публічних тестових корпусів: Apache POI, Mozilla pdf.js, plaso, LibreOffice, EricZimmerman/Lnk, pylnk, Apache Tika, oletools | corpus, fuzz |
+
+`SHA256SUMS.txt` — контрольні суми архівів (їх перевіряє `fetch.ps1`); `expected.txt` — копія списку виявлень.
+
+### Git (скрипти й малі дані, `tests/docscan-project/`)
+
+Шляхи такі самі, як були в проєкті (`docscan-project/...`), тому скрипти працюють без змін:
+
+| Тека | Що |
+|---|---|
+| `ci/` | `check_verdicts.py` (75 зразків: вердикт, лікування, вердикт після лікування), `check_corpus.py` (корпус і шкідливе ПЗ), `install_smoke.ps1` (встановлення як на ПК, служби, вхід у веб, видалення), `clean_docscan.ps1`, `expected-verdicts.tsv` |
+| `test-samples/generated/` | 75 згенерованих зразків (макроси, DDE, OLE, вбудовані файли…) |
+| `test-critical/` | третій прохід (`run_tests.py`, 299 перевірок), ворожі файли (`hostile.py` будує 35 файлів із seeds, `hostile_run.py` перевіряє) |
+| `test-range/` | `gen_test_range.py` (генератор, яким користується `hostile.py`) |
+| `fuzz/` | фазер розборщиків (`docscan_parsers_fuzzer.cc`, `build_windows.ps1`), словник, `regressions/` (файли колись знайдених падінь) |
+
+**Ніколи сюди не потрапляють** документи замовника: справжні документи, на яких колись була хибна тривога, і зразки, надані
+замовником. Вони зберігаються окремо, приватно.
+
+## Повний прогін
+
+Потрібно на ПК: Windows 10/11 Pro з увімкненою Windows Sandbox
+(`Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`, перезавантаження),
+git, Go, VS 2022 Build Tools (C++ x64 + Windows SDK), для фазингу — LLVM (компонент VS «C++ Clang tools for Windows»
+або інсталятор LLVM). Пам'яті — від 8 ГБ (пісочниці дається 4 ГБ; більше — у `sandbox.wsb`, якщо ПК має запас).
+
+Розкладка на ПК:
+
+```
+C:\ci\docscan-test-vectors   git clone цього репозиторію
+C:\ci\yara                   проєкт (host-build.ps1 клонує сам)
+C:\ci\build                  збірка
+C:\ci\tools\go               Go
+C:\ci\out                    результати
 ```
 
-`fetch.ps1` downloads the assets of the release (`-Tag`, default `v1`), checks SHA256 and unpacks them into
-`<Out>\malware` and `<Out>\seeds` with `tar.exe` (built into Windows 10/11).
+**1. Збірка на ПК** (без запуску будь-яких зразків):
 
-## Sources and licences
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.ps1 -Commit <коміт або гілка> -Fuzz
+```
 
-- MalwareBazaar (abuse.ch) - samples are shared under CC0.
-- InQuest/malware-samples, ytisf/theZoo - public research collections on GitHub, redistributed for the same purpose.
-- EICAR - the standard antivirus test file.
-- The miner set - from a real incident, kept for regression of its detection.
+Клонує проєкт на коміті, збирає `yara64` / `yarac64` (MSBuild), пакет DocScan (`build_package.ps1`, Go-служби
+збираються заново), бере пакет правил з останнього релізу правил і збирає фазер (`-Fuzz`). Усе — у `C:\ci\build`.
 
-Purpose: defensive security research and testing of detection only. No sample here is used to attack anyone.
+**2. Прогін у пісочниці:** запустити `C:\ci\docscan-test-vectors\sandbox.wsb`. Пісочниця бачить `C:\ci` лише на
+читання (як `C:\host`) і пише тільки в `C:\ci\out`. `run-all.ps1` стартує сам і проходить етапи:
+
+| Етап | Що перевіряє |
+|---|---|
+| fetch | завантажує `malware.zip`, `seeds.zip`, `corpus.tar.gz`, звіряє SHA256, розпаковує |
+| gotest | `go test ./...` проєкту |
+| verdicts | 75 зразків: вердикт, лікування, вердикт після лікування за `expected-verdicts.tsv`; оригінали не змінені |
+| confine | `yara64 --docscan-confine-check`: процес-розборщик ізольований (job object, без привілеїв, без доступу до файлів і реєстру) |
+| critical | третій прохід: 299 перевірок пошуку критичної інформації |
+| hostile | 35 ворожих файлів (зламані, гігантські, глибока вкладеність): без падіння й зависання, у межах часу |
+| corpus | ~4 000 публічних документів: без помилок; вердикти — у `corpus-verdicts.tsv` |
+| malware | 950 справжніх зразків: кожен шлях з `expected.txt` виявлено. Лише сканування, нічого не запускається |
+| fuzz | регресійні файли, потім фазинг `-FuzzSeconds` (типово 600 с); падіння — `fuzz-crashes.zip` |
+| smoke | пакет встановлюється як на ПК: служби, вхід у веб лише адміністратора з його сеансу Windows, підтвердження паролем, аудит, портативна версія, видалення |
+
+Результати в `C:\ci\out`: `<етап>.log` кожного етапу, `summary.txt` (стан кожного етапу і `RESULT: OK` / `FAIL`),
+`corpus-verdicts.tsv`, `malware-verdicts.tsv`, `fuzz-crashes.zip` (якщо є). Пропустити етапи:
+`run-all.ps1 -Skip fuzz,smoke`.
+
+## Оновлення даних
+
+1. Нові або змінені файли → нові архіви (zip, ZipCrypto, пароль `infected`: його розпаковує вбудований у Windows `tar.exe`).
+2. `SHA256SUMS.txt` і `expected.txt` — оновити, закомітити.
+3. Новий реліз з новою міткою (`v2`, …) і архівами; `fetch.ps1 -Tag v2`.
+
+Скрипти перевірок змінюються тут, разом з очікуваннями (`expected-verdicts.tsv`, `expected.txt`), коли змінюються
+правила або поведінка DocScan.
+
+## Джерела і ліцензії
+
+- MalwareBazaar (abuse.ch) — зразки поширюються на умовах CC0.
+- InQuest/malware-samples, ytisf/theZoo — публічні дослідницькі колекції; тут — для тієї самої мети.
+- EICAR — стандартний тестовий файл антивірусів.
+- Набір майнера — з реального інциденту, для регресії його виявлення.
+- Корпуси: Apache POI, Apache Tika, pdf.js (Apache-2.0), plaso (Apache-2.0), LibreOffice (MPL-2.0),
+  EricZimmerman/Lnk (MIT), pylnk (LGPL-3.0), oletools (BSD-2). Файли без змін, лише документи (без коду цих проєктів).
