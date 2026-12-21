@@ -4,7 +4,8 @@
 #   run-all.ps1 [-Build C:\host\build] [-Project C:\host\yara] [-Out C:\out] [-Skip fuzz,smoke] [-FuzzSeconds 600]
 #
 # Stages (in order; each writes <Out>\<stage>.log, the summary is <Out>\summary.txt):
-#   fetch     test data of this repository's release: malware, seeds, corpus (fetch.ps1, SHA256 checked)
+#   fetch     test data of this repository's release: malware, seeds, corpus (fetch.ps1, SHA256 checked; the
+#             archives' password from start-sandbox.ps1 or typed)
 #   gotest    go test ./... of the project (the Go services' unit tests live with their code)
 #   verdicts  75 generated samples: verdict, disarm, verdict after disarm against ci\expected-verdicts.tsv
 #   confine   yara64 --docscan-confine-check: the parser worker is locked down (job object, no privileges)
@@ -75,7 +76,12 @@ $env:PYTHONIOENCODING = "utf-8"
 $TD = "$Work\tests"   # downloaded test data
 
 Stage "fetch" {
-  & powershell -NoProfile -ExecutionPolicy Bypass -File "$Tv\fetch.ps1" -Out $TD
+  # the archives' password: start-sandbox.ps1 puts it into <Out>\archive-pw.txt, fetch.ps1 reads and deletes it;
+  # without the file fetch.ps1 asks for it (typed into this window)
+  $pf = "$Out\archive-pw.txt"
+  if (Test-Path $pf) { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Tv\fetch.ps1" -Out $TD -PasswordFile $pf }
+  else { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Tv\fetch.ps1" -Out $TD }
+  Remove-Item $pf -Force -EA SilentlyContinue
 }
 Stage "gotest" {
   if (-not (Test-Path $Go)) { "no Go at $Go"; $global:LASTEXITCODE = 1; return }

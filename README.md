@@ -1,9 +1,9 @@
 # DocScan test vectors
 
-> **WARNING: the release assets of this repository contain LIVE MALWARE** (password-protected zip, password `infected`).
-> They exist only to test that a document scanner **detects** them. Never run, open or unpack them on a machine you
-> care about: only inside a disposable environment (Windows Sandbox, a throw-away VM). The password is the usual
-> convention that keeps antivirus and mail filters away from the archive; it is not a secret.
+> **WARNING: the release assets of this repository contain LIVE MALWARE** (7z, AES-256, encrypted file names).
+> They exist only to test that a document scanner **detects** them. The password is **private** (kept in the team's
+> password manager, not published anywhere): the archives cannot be opened without it, so this repository does not
+> distribute working malware to anyone. Unpack them only inside a disposable environment (Windows Sandbox, a throw-away VM).
 > Purpose: defensive security research and detection testing only.
 
 Тести й тестові дані [DocScan](https://github.com/rifatismailov/yara-docscan), сканера документів на основі YARA. Проєкт і
@@ -24,8 +24,8 @@
 
 | Архів | Розмір | Вміст | Етап |
 |---|---|---|---|
-| `malware.zip` (пароль `infected`) | 960 МБ | 950 файлів: MalwareBazaar 255, InQuest malware-samples 495, theZoo 189, EICAR, набір реального зараження майнером XMRig; `expected.txt` — шляхи, які мають бути виявлені | malware |
-| `seeds.zip` (пароль `infected`) | 9 МБ | 468 синтетичних документів Office (doc/docx/xls/ppt/odt/rtf, справжні й хибні спрацювання) для третього проходу (пошук критичної інформації). **Усі дані вигадані**, зокрема грифи й назви частин | hostile, fuzz |
+| `malware.7z` (приватний пароль) | 877 МБ | 950 файлів: MalwareBazaar 255, InQuest malware-samples 495, theZoo 189, EICAR, набір реального зараження майнером XMRig; `expected.txt` — шляхи, які мають бути виявлені | malware |
+| `seeds.7z` (приватний пароль) | 2 МБ | 468 синтетичних документів Office (doc/docx/xls/ppt/odt/rtf, справжні й хибні спрацювання) для третього проходу (пошук критичної інформації). **Усі дані вигадані**, зокрема грифи й назви частин | hostile, fuzz |
 | `corpus.tar.gz` | 267 МБ | ~4 000 документів з публічних тестових корпусів: Apache POI, Mozilla pdf.js, plaso, LibreOffice, EricZimmerman/Lnk, pylnk, Apache Tika, oletools | corpus, fuzz |
 
 `SHA256SUMS.txt` — контрольні суми архівів (їх перевіряє `fetch.ps1`); `expected.txt` — копія списку виявлень.
@@ -44,6 +44,23 @@
 
 **Ніколи сюди не потрапляють** документи замовника: справжні документи, на яких колись була хибна тривога, і зразки, надані
 замовником. Вони зберігаються окремо, приватно.
+
+## Пароль архівів
+
+`malware.7z` і `seeds.7z` зашифровані паролем, якого немає ні в цьому репозиторії, ні в релізі, ні в логах. Він
+зберігається в менеджері паролів команди (KeePassXC, запис `CI/docscan-test-vectors`). Без нього архіви — випадкові
+байти: ні вміст, ні навіть імена файлів не читаються. Тому репозиторій не є джерелом зараження: завантажити архів може
+будь-хто, а розпакувати — лише той, кому пароль дали.
+
+На тестовому ПК пароль зберігається зашифрованим для облікового запису Windows (DPAPI):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\start-sandbox.ps1 -SavePassword   # один раз: ввести пароль
+```
+
+Під час прогону `start-sandbox.ps1` на мить кладе пароль у `C:\ci\out\archive-pw.txt` і запускає пісочницю. Усередині
+`fetch.ps1` читає файл і **одразу видаляє** його; якщо пісочниця не забрала пароль за 15 хвилин, файл видаляє
+`start-sandbox.ps1`. Без файлу `fetch.ps1` питає пароль у вікні пісочниці (введення не показується).
 
 ## Повний прогін
 
@@ -71,12 +88,12 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.p
 Клонує проєкт на коміті, збирає `yara64` / `yarac64` (MSBuild), пакет DocScan (`build_package.ps1`, Go-служби
 збираються заново), бере пакет правил з останнього релізу правил і збирає фазер (`-Fuzz`). Усе — у `C:\ci\build`.
 
-**2. Прогін у пісочниці:** запустити `C:\ci\docscan-test-vectors\sandbox.wsb`. Пісочниця бачить `C:\ci` лише на
+**2. Прогін у пісочниці:** `powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\start-sandbox.ps1` (пароль архівів + `sandbox.wsb`). Пісочниця бачить `C:\ci` лише на
 читання (як `C:\host`) і пише тільки в `C:\ci\out`. `run-all.ps1` стартує сам і проходить етапи:
 
 | Етап | Що перевіряє |
 |---|---|
-| fetch | завантажує `malware.zip`, `seeds.zip`, `corpus.tar.gz`, звіряє SHA256, розпаковує |
+| fetch | завантажує `malware.7z`, `seeds.7z`, `corpus.tar.gz`, звіряє SHA256, розпаковує (7zr.exe фіксованої версії з перевіркою SHA256) |
 | gotest | `go test ./...` проєкту |
 | verdicts | 75 зразків: вердикт, лікування, вердикт після лікування за `expected-verdicts.tsv`; оригінали не змінені |
 | confine | `yara64 --docscan-confine-check`: процес-розборщик ізольований (job object, без привілеїв, без доступу до файлів і реєстру) |
@@ -93,9 +110,9 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.p
 
 ## Оновлення даних
 
-1. Нові або змінені файли → нові архіви (zip, ZipCrypto, пароль `infected`: його розпаковує вбудований у Windows `tar.exe`).
+1. Нові або змінені файли → нові архіви: `7z a -t7z -mhe=on -p<пароль з KeePassXC> malware.7z .` (AES-256, імена файлів теж зашифровані; `benign/` і `clean.txt` — ніколи).
 2. `SHA256SUMS.txt` і `expected.txt` — оновити, закомітити.
-3. Новий реліз з новою міткою (`v2`, …) і архівами; `fetch.ps1 -Tag v2`.
+3. Новий реліз з новою міткою (`v3`, …) і архівами; типова мітка — у `fetch.ps1` (`-Tag`).
 
 Скрипти перевірок змінюються тут, разом з очікуваннями (`expected-verdicts.tsv`, `expected.txt`), коли змінюються
 правила або поведінка DocScan.
