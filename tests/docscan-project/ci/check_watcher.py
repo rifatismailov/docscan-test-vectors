@@ -210,7 +210,8 @@ def main():
     # ---- malware: expected detections
     ef = os.path.join(a.src, "malware", "expected.txt")
     if os.path.exists(ef):
-        want = [os.path.normcase(l.strip()).replace("\\", "/") for l in open(ef, encoding="utf-8")
+        # "<path> info:<RULE>" = an expected indicator (not a detection): not judged here, only check_corpus checks it
+        want = [os.path.normcase(l.strip()).replace("\\", "/") for l in open(ef, encoding="utf-8") if " info:" not in l
                 if l.strip() and not l.startswith("#")]
         det, missed, notw, big = 0, [], [], []
         for p in want:

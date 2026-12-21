@@ -7,7 +7,10 @@ result for a file - a verdict itself is not judged here: cirun compares the TSVs
 difference between macOS / Windows / Linux on the same files is a failure there.
 
 Malware mode (--expect FILE): FILE lists relative paths (one per line, # comments) that MUST be detected -
-a vendor rule match or a MEDIUM / HIGH verdict of the policy; a regression test on real samples. The samples are
+a vendor rule match or a MEDIUM / HIGH verdict of the policy; a regression test on real samples. A line
+"<path> info:<RULE>" is an expected INDICATOR instead: the rule is tagged docscan_info in the rules (it does not raise
+the verdict, e.g. a .NET protector that legitimate programs use too) - it must still match (yara_info_matches), so the
+test notices when the rule disappears. The samples are
 only read, never executed. clean.txt next to FILE (if present) lists the opposite: real clean documents that once
 gave a false alarm - each must stay INFO with no vendor match (a false-positive regression test).
 
@@ -26,12 +29,12 @@ import tempfile
 
 
 def scan(yara, compiled, path, timeout):
-    """-> (verdict, findings, vendor matches); verdict CRASH / TIMEOUT / NORESULT when yara failed."""
+    """-> (verdict, findings, vendor matches, indicator matches); verdict CRASH / TIMEOUT / NORESULT when yara failed."""
     try:
         p = subprocess.run([yara, "-w", "--docscan-json", "-C", compiled, path],
                            capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return "TIMEOUT", "", ""
+        return "TIMEOUT", "", "", ""
     for line in p.stdout.decode("utf-8", "replace").splitlines():
         if line.startswith("{"):
             try:
@@ -47,8 +50,12 @@ def scan(yara, compiled, path, timeout):
                 if isinstance(pm, dict):
                     rules.update(pm.get("rules") or [])
             vendor = ",".join(sorted(rules))
-            return verdict, findings, vendor
-    return ("CRASH" if p.returncode not in (0, 1) else "NORESULT"), "", ""
+            info = set(d.get("yara_info_matches") or j.get("yara_info_matches") or [])
+            for pm in (d.get("yara_part_matches") or j.get("yara_part_matches") or []):
+                if isinstance(pm, dict):
+                    info.update(pm.get("info") or [])
+            return verdict, findings, vendor, ",".join(sorted(info))
+    return ("CRASH" if p.returncode not in (0, 1) else "NORESULT"), "", "", ""
 
 
 def main():
@@ -86,14 +93,14 @@ def main():
 
     rel = [os.path.relpath(f, a.dir).replace(os.sep, "/") for f in files]
     with open(a.out, "w", encoding="utf-8", newline="\n") as out:
-        for r, (v, fd, vm) in sorted(zip(rel, results)):
-            out.write("%s\t%s\t%s\t%s\n" % (r, v, fd, vm))
+        for r, (v, fd, vm, im) in sorted(zip(rel, results)):
+            out.write("%s\t%s\t%s\t%s\t%s\n" % (r, v, fd, vm, im))
 
     counts = {}
-    for v, _, _ in results:
+    for v, _, _, _ in results:
         counts[v] = counts.get(v, 0) + 1
     print("files: %d   %s" % (len(files), "  ".join("%s=%d" % kv for kv in sorted(counts.items()))))
-    bad = [r for r, (v, _, _) in zip(rel, results) if v in ("CRASH", "TIMEOUT", "NORESULT")]
+    bad = [r for r, (v, _, _, _) in zip(rel, results) if v in ("CRASH", "TIMEOUT", "NORESULT")]
     for r in bad[:20]:
         print("  FAILED TO SCAN: " + r)
 
@@ -101,8 +108,14 @@ def main():
     if a.expect:
         want = [l.strip() for l in open(a.expect, encoding="utf-8") if l.strip() and not l.startswith("#")]
         got = dict(zip(rel, results))
-        for w in want:
+        for line in want:
+            w, _, info = line.partition(" info:")
             v = got.get(w)
+            if info:
+                # an expected indicator: the docscan_info rule must still match (it does not raise the verdict)
+                if v is None or info.strip() not in v[3].split(","):
+                    missed.append(line)
+                continue
             # detected = a vendor rule matched OR the policy gave MEDIUM / HIGH (documents are often caught
             # by the policy itself: macro that runs programs, DDE, Equation Editor...)
             if v is None or not (v[2] or v[0] in ("MEDIUM", "HIGH")):

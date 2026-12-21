@@ -150,7 +150,7 @@ Stage "corpus" {
   & $Python "$T\ci\check_corpus.py" --yara $Y --yarac $YC --rules $Rules --dir "$TD\corpus" --out "$Out\corpus-verdicts.tsv"
 }
 Stage "malware" {
-  & $Python "$T\ci\check_corpus.py" --yara $Y --yarac $YC --rules $Rules --dir "$TD\malware" --out "$Out\malware-verdicts.tsv" --expect "$TD\malware\expected.txt"
+  & $Python "$T\ci\check_corpus.py" --yara $Y --yarac $YC --rules $Rules --dir "$TD\malware" --out "$Out\malware-verdicts.tsv" --expect "$Tv\expected.txt"
 }
 Stage "fuzz" {
   $fz = "$Build\fuzz\docscan_parsers_fuzzer.exe"
