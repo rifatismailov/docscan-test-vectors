@@ -7,7 +7,7 @@
 # Result in -Out (mapped read-only into the sandbox):
 #   bin\        yara64.exe, yarac64.exe + the VC++ runtime next to them (the sandbox has no VC++ runtime)
 #   dist\       DocScan-<version>.zip - the package (build_package.ps1 of the project)
-#   rules\      DocScan-rules-bundle.zip - the latest rules release
+#   rules\      DocScan-rules-bundle.zip - the latest rules release (for install_smoke), unpacked\ - the rules for the scans
 #   fuzz\       docscan_parsers_fuzzer.exe + clang_rt.asan_dynamic-x86_64.dll (only with -Fuzz)
 #   fixes\      ArchiveResources.psd1 (Windows Sandbox lacks it: Expand-Archive fails without it)
 #   build.json  commit, version, what was built
@@ -76,6 +76,13 @@ Remove-Item $tmp -Recurse -Force
 # --- rules bundle (as a PC gets it) and the sandbox fix ---
 Step "rules bundle"
 Invoke-WebRequest -UseBasicParsing $RulesUrl -OutFile "$Out\rules\DocScan-rules-bundle.zip"
+# unpacked too: the scan stages (verdicts, critical, hostile, corpus, malware) use rules\unpacked\docscan-index.yar
+$rb = Join-Path $env:TEMP ("docscan-rules-" + [guid]::NewGuid())
+Expand-Archive "$Out\rules\DocScan-rules-bundle.zip" $rb
+Expand-Archive "$rb\DocScan-rules.zip" "$Out\rules\unpacked"
+Remove-Item $rb -Recurse -Force
+if (-not (Test-Path "$Out\rules\unpacked\docscan-index.yar")) { Fail "the rules bundle has no docscan-index.yar" }
+"rules: " + (Get-ChildItem "$Out\rules\unpacked" -Recurse -Filter *.yar).Count + " .yar files"
 Get-ChildItem "$PSHOME\Modules\Microsoft.PowerShell.Archive" -Recurse -Filter ArchiveResources.psd1 -EA SilentlyContinue |
   Select-Object -First 1 | % { Copy-Item $_.FullName "$Out\fixes" }
 
@@ -89,6 +96,8 @@ if ($Fuzz) {
   $fz = "built"
 }
 
-[IO.File]::WriteAllText("$Out\build.json", (@{ commit = $sha; version = $ver; package = $pkg.Name; fuzzer = $fz; built = (Get-Date -Format s) } | ConvertTo-Json))
+# the commit of THIS repository: run-all.ps1 downloads exactly it in the sandbox when the host copy has no test files
+$tvCommit = "$(git -C $PSScriptRoot rev-parse HEAD 2>$null)".Trim()
+[IO.File]::WriteAllText("$Out\build.json", (@{ commit = $sha; version = $ver; package = $pkg.Name; fuzzer = $fz; tests_commit = $tvCommit; built = (Get-Date -Format s) } | ConvertTo-Json))
 Get-Content "$Out\build.json"
 Write-Host "OK: build in $Out - now run-all.ps1 inside Windows Sandbox (sandbox.wsb)" -ForegroundColor Green

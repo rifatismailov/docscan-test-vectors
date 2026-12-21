@@ -79,6 +79,11 @@ C:\ci\tools\go               Go
 C:\ci\out                    результати
 ```
 
+Якщо на ПК працює антивірус, який видаляє тестові зразки, клонуйте репозиторій на ПК без них:
+`git clone --filter=blob:none --sparse <url>` і `git sparse-checkout set --no-cone "/*" "!/tests/docscan-project/test-samples/" "!/tests/docscan-project/fuzz/regressions/"`.
+Тоді `run-all.ps1` сам завантажить цей репозиторій на тому самому коміті вже всередині пісочниці (коміт записує
+`host-build.ps1` у `build.json`).
+
 **1. Збірка на ПК** (без запуску будь-яких зразків):
 
 ```powershell
@@ -86,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.p
 ```
 
 Клонує проєкт на коміті, збирає `yara64` / `yarac64` (MSBuild), пакет DocScan (`build_package.ps1`, Go-служби
-збираються заново), бере пакет правил з останнього релізу правил і збирає фазер (`-Fuzz`). Усе — у `C:\ci\build`.
+збираються заново), бере пакет правил з останнього релізу правил (і розпаковує його в `rules\\unpacked` для сканувань) і збирає фазер (`-Fuzz`). Усе — у `C:\ci\build`.
 
 **2. Прогін у пісочниці:** `powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\start-sandbox.ps1` (пароль архівів + `sandbox.wsb`). Пісочниця бачить `C:\ci` лише на
 читання (як `C:\host`) і пише тільки в `C:\ci\out`. `run-all.ps1` стартує сам і проходить етапи:

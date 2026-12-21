@@ -29,9 +29,9 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Tv = $PSScriptRoot                                  # this repository
-$T = "$Tv\tests\docscan-project"                     # test scripts and small test data
 $Y = "$Build\bin\yara64.exe"; $YC = "$Build\bin\yarac64.exe"
-$Rules = "$Project\docscan-project\rules\docscan-index.yar"
+# rules: those of the rules release, unpacked by host-build.ps1 (the project has no rules in git)
+$Rules = "$Build\rules\unpacked\docscan-index.yar"
 New-Item -ItemType Directory -Force $Out, $Work | Out-Null
 $results = [ordered]@{}
 
@@ -61,6 +61,19 @@ if ($ar -and -not (Test-Path "$($ar.FullName)\en-US\ArchiveResources.psd1") -and
   New-Item -ItemType Directory -Force "$($ar.FullName)\en-US" | Out-Null
   Copy-Item "$Build\fixes\ArchiveResources.psd1" "$($ar.FullName)\en-US\"
 }
+if (-not (Test-Path $Rules)) { throw "no $Rules - run host-build.ps1 (it unpacks the rules release) again" }
+# the test files: from this copy, or - when the host keeps them out (an antivirus there would delete the samples:
+# a sparse checkout without test-samples / regressions) - this repository at the same commit, downloaded HERE
+if (-not (Test-Path "$Tv\tests\docscan-project\test-samples\generated") -or -not (Test-Path "$Tv\tests\docscan-project\fuzz\regressions")) {
+  $tc = (Get-Content "$Build\build.json" -Raw | ConvertFrom-Json).tests_commit
+  if (-not $tc) { throw "the host copy has no test files and build.json no tests_commit - run host-build.ps1 of this repository" }
+  $tz = "$Work\tv.zip"
+  Invoke-WebRequest -UseBasicParsing "https://github.com/rifatismailov/docscan-test-vectors/archive/$tc.zip" -OutFile $tz
+  Expand-Archive $tz "$Work\tv-src" -Force; Remove-Item $tz
+  $Tv = (Get-ChildItem "$Work\tv-src" -Directory | Select-Object -First 1).FullName
+  "test files: downloaded at $tc -> $Tv"
+}
+$T = "$Tv\tests\docscan-project"   # test scripts and small test data
 # Python: the one given, on PATH, or the embeddable one from python.org (the scripts need only the standard library)
 if (-not $Python -and (Test-Path "C:\host\tools\python\python.exe")) { $Python = "C:\host\tools\python\python.exe" }   # the host's portable one
 if (-not $Python) { $Python = (Get-Command python.exe -EA SilentlyContinue | ? { $_.Source -notlike "*WindowsApps*" } | Select-Object -First 1).Source }
@@ -70,6 +83,13 @@ if (-not $Python) {
   Invoke-WebRequest -UseBasicParsing "https://www.nuget.org/api/v2/package/python/3.12.8" -OutFile $pz
   Expand-Archive $pz "$Work\python" -Force; Remove-Item $pz
   $Python = "$Work\python\tools\python.exe"
+}
+$pd = Split-Path $Python
+if (Get-ChildItem $pd -Filter "python*._pth" -EA SilentlyContinue) {
+  # the embeddable Python: its ._pth keeps the script's folder out of sys.path - a copy here without it
+  Copy-Item $pd "$Work\python-emb" -Recurse -Force
+  Get-ChildItem "$Work\python-emb" -Filter "python*._pth" | Remove-Item -Force
+  $Python = "$Work\python-emb\python.exe"
 }
 "python: $Python ($(& $Python --version 2>&1))"
 $env:PYTHONIOENCODING = "utf-8"
