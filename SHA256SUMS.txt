@@ -1,0 +1,2 @@
+08b49cc79e3e1d1dd00c6799d67be3fb1c661ca852245ab4b343ca5beb8be9de  malware.zip
+caed7579a6323511985aadae19fc0d7347df1b939e2a29a7e4b7e3a3e6da7488  seeds.zip
