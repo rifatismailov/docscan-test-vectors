@@ -64,10 +64,16 @@ function Stage($name, [scriptblock]$body) {
 if (-not (Test-Path $Y)) { throw "no $Y - run host-build.ps1 on the host first" }
 Get-Content "$Build\build.json" -EA SilentlyContinue
 # Windows Sandbox lacks ArchiveResources.psd1: Expand-Archive (install_smoke, install.ps1) fails without it
-$ar = Get-ChildItem "$PSHOME\Modules\Microsoft.PowerShell.Archive" -Directory -EA SilentlyContinue | Select-Object -First 1
-if ($ar -and -not (Test-Path "$($ar.FullName)\en-US\ArchiveResources.psd1") -and (Test-Path "$Build\fixes\ArchiveResources.psd1")) {
-  New-Item -ItemType Directory -Force "$($ar.FullName)\en-US" | Out-Null
-  Copy-Item "$Build\fixes\ArchiveResources.psd1" "$($ar.FullName)\en-US\"
+# (PowerShell 5.1: the module has no version subfolder - its .psd1/.psm1 sit right in Microsoft.PowerShell.Archive)
+$ar = "$PSHOME\Modules\Microsoft.PowerShell.Archive"
+if ((Test-Path $ar) -and (Test-Path "$Build\fixes\ArchiveResources.psd1")) {
+  foreach ($c in @("en-US", (Get-UICulture).Name) | Select-Object -Unique) {
+    if (-not (Test-Path "$ar\$c\ArchiveResources.psd1")) {
+      New-Item -ItemType Directory -Force "$ar\$c" | Out-Null
+      Copy-Item "$Build\fixes\ArchiveResources.psd1" "$ar\$c\"
+      "fix: ArchiveResources.psd1 -> $ar\$c"
+    }
+  }
 }
 if (-not (Test-Path $Rules)) { throw "no $Rules - run host-build.ps1 (it unpacks the rules release) again" }
 # the test files: from this copy, or - when the host keeps them out (an antivirus there would delete the samples:
