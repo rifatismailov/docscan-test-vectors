@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\host-build.p
 ```
 
 Клонує проєкт на коміті, збирає `yara64` / `yarac64` (MSBuild), пакет DocScan (`build_package.ps1`, Go-служби
-збираються заново), бере пакет правил з останнього релізу правил (і розпаковує його в `rules\\unpacked` для сканувань) і збирає фазер (`-Fuzz`). Усе — у `C:\ci\build`.
+збираються заново) і фазер (`-Fuzz`). Усе — у `C:\ci\build`. **Правил на ПК немає**: відкриті правила YARA антивірус ПК вважав би шкідливими, тож `run-all.ps1` завантажує їх уже в пісочниці — основу правил DocScan, редакцію `full` [Anthophila_Pollen](https://github.com/rifatismailov/Anthophila_Pollen) (`-RulesUrl` — інша).
 
 **2. Прогін у пісочниці:** `powershell -ExecutionPolicy Bypass -File C:\ci\docscan-test-vectors\start-sandbox.ps1` (пароль архівів + `sandbox.wsb`). Пісочниця бачить `C:\ci` лише на
 читання (як `C:\host`) і пише тільки в `C:\ci\out`. `run-all.ps1` стартує сам і проходить етапи:

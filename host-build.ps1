@@ -7,16 +7,15 @@
 # Result in -Out (mapped read-only into the sandbox):
 #   bin\        yara64.exe, yarac64.exe + the VC++ runtime next to them (the sandbox has no VC++ runtime)
 #   dist\       DocScan-<version>.zip - the package (build_package.ps1 of the project)
-#   rules\      DocScan-rules-bundle.zip - the latest rules release (for install_smoke), unpacked\ - the rules for the scans
 #   fuzz\       docscan_parsers_fuzzer.exe + clang_rt.asan_dynamic-x86_64.dll (only with -Fuzz)
 #   fixes\      ArchiveResources.psd1 (Windows Sandbox lacks it: Expand-Archive fails without it)
 #   build.json  commit, version, what was built
+# NO rules here: a host with an antivirus must never hold YARA rules in clear - run-all.ps1 downloads them in the sandbox.
 param(
   [Parameter(Mandatory = $true)][string]$Commit,
   [string]$Project = "C:\ci\yara",
   [string]$Out = "C:\ci\build",
   [string]$Url = "https://github.com/rifatismailov/yara-docscan.git",
-  [string]$RulesUrl = "https://github.com/rifatismailov/yara-docscan-rules/releases/latest/download/DocScan-rules-bundle.zip",
   [switch]$Fuzz,
   [string]$Llvm = "C:\Program Files\LLVM"
 )
@@ -39,7 +38,7 @@ $sha = (git -C $Project rev-parse HEAD).Trim()
 "commit $sha"
 
 Remove-Item $Out -Recurse -Force -EA SilentlyContinue
-New-Item -ItemType Directory -Force "$Out\bin", "$Out\dist", "$Out\rules", "$Out\fixes" | Out-Null
+New-Item -ItemType Directory -Force "$Out\bin", "$Out\dist", "$Out\fixes" | Out-Null
 
 # --- yara / yarac: MSBuild Release x64 (as cirun) ---
 Step "yara64 / yarac64 (MSBuild)"
@@ -73,16 +72,7 @@ Get-ChildItem $tmp -Recurse -Filter "vcruntime140*.dll" | % { Copy-Item $_.FullN
 Get-ChildItem $tmp -Recurse -Filter "msvcp140*.dll" | % { Copy-Item $_.FullName "$Out\bin" -Force }
 Remove-Item $tmp -Recurse -Force
 
-# --- rules bundle (as a PC gets it) and the sandbox fix ---
-Step "rules bundle"
-Invoke-WebRequest -UseBasicParsing $RulesUrl -OutFile "$Out\rules\DocScan-rules-bundle.zip"
-# unpacked too: the scan stages (verdicts, critical, hostile, corpus, malware) use rules\unpacked\docscan-index.yar
-$rb = Join-Path $env:TEMP ("docscan-rules-" + [guid]::NewGuid())
-Expand-Archive "$Out\rules\DocScan-rules-bundle.zip" $rb
-Expand-Archive "$rb\DocScan-rules.zip" "$Out\rules\unpacked"
-Remove-Item $rb -Recurse -Force
-if (-not (Test-Path "$Out\rules\unpacked\docscan-index.yar")) { Fail "the rules bundle has no docscan-index.yar" }
-"rules: " + (Get-ChildItem "$Out\rules\unpacked" -Recurse -Filter *.yar).Count + " .yar files"
+# --- the sandbox fix (the rules are NOT fetched here: run-all.ps1 downloads them inside the sandbox) ---
 Get-ChildItem "$PSHOME\Modules\Microsoft.PowerShell.Archive" -Recurse -Filter ArchiveResources.psd1 -EA SilentlyContinue |
   Select-Object -First 1 | % { Copy-Item $_.FullName "$Out\fixes" }
 

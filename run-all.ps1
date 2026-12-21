@@ -23,15 +23,19 @@ param(
   [string[]]$Skip = @(),
   [int]$FuzzSeconds = 600,
   [string]$Go = "C:\host\tools\go\bin\go.exe",
-  [string]$Python = ""
+  [string]$Python = "",
+  # the rules: downloaded HERE, in the sandbox (never in clear on the host) - the base of DocScan's rules, the
+  # Anthophila_Pollen edition full (detection + critical\), the same a new PC gets by default
+  [string]$RulesUrl = "https://raw.githubusercontent.com/rifatismailov/Anthophila_Pollen/main/full/DocScan-rules-bundle.zip"
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Tv = $PSScriptRoot                                  # this repository
 $Y = "$Build\bin\yara64.exe"; $YC = "$Build\bin\yarac64.exe"
-# rules: those of the rules release, unpacked by host-build.ps1 (the project has no rules in git)
-$Rules = "$Build\rules\unpacked\docscan-index.yar"
+# rules: downloaded and unpacked in the sandbox below (-RulesUrl)
+$RulesBundle = "$Work\rules\DocScan-rules-bundle.zip"
+$Rules = "$Work\rules\unpacked\docscan-index.yar"
 New-Item -ItemType Directory -Force $Out, $Work | Out-Null
 # first of all: the archives' password off the host folder (start-sandbox.ps1 waits for exactly this) - into the
 # sandbox's own disk, thrown away with it; fetch.ps1 reads and deletes it
@@ -75,7 +79,12 @@ if ((Test-Path $ar) -and (Test-Path "$Build\fixes\ArchiveResources.psd1")) {
     }
   }
 }
-if (-not (Test-Path $Rules)) { throw "no $Rules - run host-build.ps1 (it unpacks the rules release) again" }
+New-Item -ItemType Directory -Force "$Work\rules" | Out-Null
+Invoke-WebRequest -UseBasicParsing $RulesUrl -OutFile $RulesBundle
+Expand-Archive $RulesBundle "$Work\rules\b" -Force
+Expand-Archive "$Work\rules\b\DocScan-rules.zip" "$Work\rules\unpacked" -Force
+if (-not (Test-Path $Rules)) { throw "the rules bundle $RulesUrl has no docscan-index.yar" }
+"rules: $RulesUrl - " + (Get-Content "$Work\rules\unpacked\VERSION.txt" -TotalCount 1)
 # the test files: from this copy, or - when the host keeps them out (an antivirus there would delete the samples:
 # a sparse checkout without test-samples / regressions) - this repository at the same commit, downloaded HERE
 if (-not (Test-Path "$Tv\tests\docscan-project\test-samples\generated") -or -not (Test-Path "$Tv\tests\docscan-project\fuzz\regressions")) {
@@ -170,7 +179,7 @@ Stage "fuzz" {
 }
 Stage "smoke" {
   $pkg = Get-ChildItem "$Build\dist\DocScan-*.zip" | Select-Object -First 1
-  & powershell -NoProfile -ExecutionPolicy Bypass -File "$T\ci\install_smoke.ps1" -Package $pkg.FullName -Repo "$Tv\tests" -Work "$Work\smoke" -Rules "$Build\rules\DocScan-rules-bundle.zip"
+  & powershell -NoProfile -ExecutionPolicy Bypass -File "$T\ci\install_smoke.ps1" -Package $pkg.FullName -Repo "$Tv\tests" -Work "$Work\smoke" -Rules $RulesBundle
 }
 
 # --- summary ---
