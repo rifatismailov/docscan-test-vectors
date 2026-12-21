@@ -8,7 +8,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Out,
   [ValidateSet("", "malware", "seeds", "corpus")][string]$Only = "",
   [string]$Tag = "v1",
-  [string]$Repo = "OWNER/docscan-test-vectors"
+  [string]$Repo = "rifatismailov/docscan-test-vectors"
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # Windows PowerShell 5.1: the progress bar slows big downloads many times
