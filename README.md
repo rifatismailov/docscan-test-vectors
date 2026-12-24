@@ -38,7 +38,7 @@
 |---|---|
 | `ci/` | `check_verdicts.py` / `.ps1` (75 зразків: вердикт, лікування, вердикт після лікування), `check_corpus.py` (корпус і шкідливе ПЗ), `install_smoke.ps1` (встановлення як на ПК, служби, вхід у веб, видалення), `clean_docscan.ps1`, `expected-verdicts.tsv` |
 | `ci/` (стенди) | бойовий тест (`combat_setup.ps1`, `combat_feed.ps1`, `combat_cleanup.ps1`, `check_watcher.py`), навантажувальний тест термінального сервера (`loadtest/`), збірка й тести на macOS / Linux (`build-test-unix.sh`). Для окремих стендів, яких зараз немає; у пісочниці не запускаються |
-| `test-samples/generated/` | 75 згенерованих зразків (макроси, DDE, OLE, вбудовані файли…) |
+| `test-samples/generated/` | 78 згенерованих зразків (макроси, DDE, OLE, вбудовані файли…) |
 | `test-critical/` | третій прохід (`run_tests.py`, 299 перевірок), ворожі файли (`hostile.py` будує 35 файлів із seeds, `hostile_run.py` перевіряє) |
 | `test-range/` | `gen_test_range.py` (генератор зразків, ним користується й `hostile.py`), `run_tests.ps1` / `gen_range.ps1` (регресія вручну на Windows) |
 | `fuzz/` | фазери: розборщиків (`docscan_parsers_fuzzer.cc`, `build_windows.ps1`) і модуля (`docscan_fuzzer.cc`, `build.sh` для macOS / Linux), словник, `regressions/` (файли колись знайдених падінь), `fetch_corpus.sh` / `make_corpus.py` (звідки зібрано корпус) |

@@ -43,12 +43,10 @@ bazaar/docm/e193a354d9f74a6f7aed9de2cd5f55a1a88008bdf7fc924358599c50beddafb0.doc
 bazaar/docm/ed8f20bbab18b39a67e4db9a03090e5af8dc8ec24fe1ddf3521b3f340a8318c1.docm
 bazaar/docm/ff24f19697b1cae3e97b838e2fc16deaf89b5c16551800f7bb44a1a6d940a234.docm
 bazaar/exe/24a6ed8ce6aa9fb2c29a706882efd3f3e1dec98517fc0e50b36a09543b6c69e0.exe
-# .NET protector ConfuserEx: COD3NYM_Confuserex_Naming_Pattern is an indicator (docscan_info) in the rules base - it
-# gave HIGH + quarantine on legitimate choco.exe / shimgen.exe (Anthophila_Hive 24e5e2f / 70bac72): match expected, verdict INFO
-bazaar/exe/7be3ea61528c4c7885f02fc5ae35a0bf56510434e00cf79f9cd71f0af63b5f99.exe info:COD3NYM_Confuserex_Naming_Pattern
-# .NET protector ConfuserEx: COD3NYM_Confuserex_Naming_Pattern is an indicator (docscan_info) in the rules base - it
-# gave HIGH + quarantine on legitimate choco.exe / shimgen.exe (Anthophila_Hive 24e5e2f / 70bac72): match expected, verdict INFO
-bazaar/exe/a9daa946ff08e4038a183f4af6a23b770a23ed9147d02a5105483a517b075de5.exe info:COD3NYM_Confuserex_Naming_Pattern
+# removed 7be3ea61... (ConfuserEx exe): YARA-Forge core 20261220 dropped COD3NYM_Confuserex_Naming_Pattern (renamed
+# ..._Name_Pattern_Jan24, only in the full set); the rules base takes core only (user 2026-12-24) - no rule matches it now
+# removed a9daa946... (ConfuserEx exe): YARA-Forge core 20261220 dropped COD3NYM_Confuserex_Naming_Pattern (renamed
+# ..._Name_Pattern_Jan24, only in the full set); the rules base takes core only (user 2026-12-24) - no rule matches it now
 bazaar/hta/0a772027c61cef6a5402577307e898ceba7405911bf1a2fe57707be9bb30230e.hta
 bazaar/hta/0aa7f02357fd78bd13de4f18f36ab11b5d5f1adc6de89c039af8375c0af38acd.hta
 bazaar/hta/605efa221edac80f0c08c5688591505f1250c458d5ede95306eec7f25010b43b.hta
