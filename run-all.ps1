@@ -7,8 +7,9 @@
 #   fetch     test data of this repository's release: malware, seeds, corpus (fetch.ps1, SHA256 checked; the
 #             archives' password from start-sandbox.ps1 or typed)
 #   gotest    go test ./... of the project (the Go services' unit tests live with their code)
-#   verdicts  75 generated samples: verdict, disarm, verdict after disarm against ci\expected-verdicts.tsv
-#   confine   yara64 --docscan-confine-check: the parser worker is locked down (job object, no privileges)
+#   verdicts  78 generated samples: verdict, disarm, verdict after disarm against ci\expected-verdicts.tsv
+#   confine   yara64 --docscan-confine-check: the parser worker is locked down (job object, no privileges);
+#             ci\check_links.ps1: disarm refuses a junction / hard link / symbolic link (failed:path)
 #   critical  pass 3 (critical information): test-critical\run_tests.py
 #   hostile   35 hostile files built from the seeds (broken, giant, deep nesting): no crash, no hang
 #   corpus    ~4 000 public documents: no error, verdicts -> corpus-verdicts.tsv
@@ -137,6 +138,10 @@ Stage "verdicts" {
 }
 Stage "confine" {
   & $Y --docscan-confine-check x 2>&1 | % { "$_" }
+  $cc = $LASTEXITCODE
+  # disarm never follows a junction / hard link / symbolic link (the service runs as SYSTEM in users' folders)
+  & powershell -NoProfile -ExecutionPolicy Bypass -File "$T\ci\check_links.ps1" -Yara $Y -Rules $Rules -Samples "$T\test-samples\generated" -Work "$Work\links"
+  if ($cc) { $global:LASTEXITCODE = $cc }
 }
 Stage "critical" {
   & $Python "$T\test-critical\run_tests.py" --yara $Y

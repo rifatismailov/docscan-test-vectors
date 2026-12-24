@@ -1039,6 +1039,21 @@ def gen_archives():
     struct.pack_into("<I", b, e + 16, struct.unpack("<I", b[e + 16:e + 20])[0] + 7)
     open(p, "wb").write(bytes(b))
     out.append("archive_broken.zip")
+    # 37. a shortcut 4 archives deep (the module opens 3 levels, DOCSCAN_ARCHIVE_LEVELS): what is not opened is
+    #     counted (fact archive_skipped), the innermost bytes still go to the vendor rules
+    deep = lnk
+    for i, n in enumerate(["Invoice_2026.pdf.lnk", "l3.zip", "l2.zip", "l1.zip"]):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(n, deep)
+        deep = b.getvalue()
+    out.append(write_zip("archive_deep.zip", {"documents.zip": deep, "readme.txt": readme}))
+    # 38. entry names that leave the archive's folder (zip slip: "..", an absolute path, a drive) -> fact
+    #     archive_path_traversal; the content is only text
+    out.append(write_zip("archive_traversal.zip", {"../../Startup/readme.txt": readme, "/etc/readme.txt": readme,
+                                                   "C:/Users/Public/readme.txt": readme, "ok/readme.txt": readme}))
+    # 39. more documents than are inspected (DOCSCAN_MAX_ARCHIVE_DOCS = 32): the rest is counted (archive_skipped)
+    out.append(write_zip("archive_many_docs.zip", {"report_%02d.xls" % i: report for i in range(40)}))
     return out
 
 # ---------- minimal LNK ----------
